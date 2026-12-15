@@ -37,7 +37,7 @@ Route::middleware('web')->group(function () {
         ->middleware('throttle:120,1')
         ->where('token', '[A-Za-z0-9]{48}');
 
-    Route::get('/dashboard/summary', [DashboardController::class, 'summary'])->middleware('auth');
+    Route::get('/dashboard/summary', [DashboardController::class, 'summary'])->middleware(['auth', 'admin']);
 
     Route::apiResource('products', ProductController::class)->middleware(['auth', 'admin']);
     Route::put('products/{product}/affiliate-settings', [ProductController::class, 'updateAffiliateSettings'])->middleware(['auth', 'admin']);
@@ -59,19 +59,19 @@ Route::middleware('web')->group(function () {
     Route::post('partners/{partner}/activate', [PartnerController::class, 'activate'])->middleware(['auth', 'admin']);
     Route::post('partners/{partner}/suspend', [PartnerController::class, 'suspend'])->middleware(['auth', 'admin']);
 
-    Route::apiResource('referrals', ReferralController::class)->middleware('auth');
+    Route::apiResource('referrals', ReferralController::class)->middleware(['auth', 'admin']);
 
-    Route::apiResource('deals', DealController::class)->middleware('auth');
+    Route::apiResource('deals', DealController::class)->middleware(['auth', 'admin']);
 
-    Route::apiResource('commissions', CommissionController::class)->middleware('auth');
-    Route::post('commissions/{commission}/approve', [CommissionController::class, 'approve'])->middleware('auth');
-    Route::post('commissions/{commission}/reject', [CommissionController::class, 'reject'])->middleware('auth');
-    Route::post('commissions/{commission}/mark-for-payout', [CommissionController::class, 'markForPayout'])->middleware('auth');
+    Route::apiResource('commissions', CommissionController::class)->middleware(['auth', 'admin']);
+    Route::post('commissions/{commission}/approve', [CommissionController::class, 'approve'])->middleware(['auth', 'admin']);
+    Route::post('commissions/{commission}/reject', [CommissionController::class, 'reject'])->middleware(['auth', 'admin']);
+    Route::post('commissions/{commission}/mark-for-payout', [CommissionController::class, 'markForPayout'])->middleware(['auth', 'admin']);
 
-    Route::apiResource('payouts', PayoutController::class)->middleware('auth');
-    Route::post('payouts/{payout}/mark-paid', [PayoutController::class, 'markPaid'])->middleware('auth');
-    Route::post('payouts/{payout}/hold', [PayoutController::class, 'hold'])->middleware('auth');
-    Route::post('payouts/{payout}/cancel', [PayoutController::class, 'cancel'])->middleware('auth');
+    Route::apiResource('payouts', PayoutController::class)->middleware(['auth', 'admin']);
+    Route::post('payouts/{payout}/mark-paid', [PayoutController::class, 'markPaid'])->middleware(['auth', 'admin']);
+    Route::post('payouts/{payout}/hold', [PayoutController::class, 'hold'])->middleware(['auth', 'admin']);
+    Route::post('payouts/{payout}/cancel', [PayoutController::class, 'cancel'])->middleware(['auth', 'admin']);
 
     Route::get('settings', [SettingController::class, 'index'])->middleware(['auth', 'admin']);
     Route::put('settings', [SettingController::class, 'update'])->middleware(['auth', 'admin']);

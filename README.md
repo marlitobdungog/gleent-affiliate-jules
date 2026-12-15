@@ -66,7 +66,7 @@ Rollout checklist: deploy the migration and app, confirm `APP_URL` is the public
 
 `deploy.sh` builds and pushes the Linux/AMD64 backend image, deploys it, then builds and pushes the frontend image with the deployed backend URL as its private Nginx proxy target. It then deploys the frontend. Docker with Buildx and `gcloud` authentication for Artifact Registry are required.
 
-Cloud Run settings are read from the ignored root `deploy.env`; start from [deploy.env.example](deploy.env.example). Set the production `AUTH_SERVICE_URL` and browser URL, internal API key, both OAuth client IDs and secrets, and the callback URL `https://affiliate.gleent.com/api/sso/callback`. The root `.env` remains for local Docker Compose settings and is not loaded by `deploy.sh`.
+Cloud Run settings are read from the ignored root `deploy.env`; start from [deploy.env.example](deploy.env.example). Set the frontend origin and a delivery mailer for partner verification and password reset emails. The root `.env` remains for local Docker Compose settings and is not loaded by `deploy.sh`.
 
 ```bash
 ./deploy.sh --tag v1.3.0
@@ -92,15 +92,8 @@ Set `TAG` in the Makefile to hardcode the build tag, and set `DEPLOY_TAG` in `de
 - Username: `gleent_affiliate`
 - Password: `gleent_affiliate`
 
-### Partner SSO setup
+### Partner accounts
 
-Partner sign-in and application submission use Gleent Account through auth-service. Register two active auth-service applications and confidential OAuth clients, both with the exact redirect URI `http://localhost:8089/api/sso/callback` for local development:
+Partners create a local account at `/partner/register` and verify their email before submitting an application. Approving the application enables the partner portal on that account. Suspending or deactivating the partner revokes access.
 
-- `affiliate` — normal portal authorization; user access is granted when a partner is approved.
-- `affiliate-onboarding` — limited Account identity and application flow. Add the active scope `affiliate:apply` to this application.
-
-Put the generated client IDs/secrets and the auth-service internal API key in the environment used by Docker Compose (the project-root `.env`) using the `AUTH_SERVICE_*` names in [backend/.env.example](backend/.env.example). Set the same internal API key and matching Account SSO signing/public-key pair in Gleent Account and auth-service. In non-local environments, use the public HTTPS auth-service URL and register the exact HTTPS callback URL with both clients.
-
-For local OAuth, auth-service and Account must already have the Gleent Account SSO issuer, audience, authorization URL, and matching RS256 keys configured. After the variables are set, rebuild/restart the Affiliate backend so Laravel reloads its configuration, then visit `/partner/register` to sign in and apply. Approval grants the `affiliate` app-access record; suspending, deactivating, or deleting the partner revokes it.
-
-For production sign-in failures, see [Partner SSO troubleshooting](docs/troubleshooting/partner-sso-troubleshooting.md).
+Set `MAIL_MAILER=smtp` and the provider’s host, port, credentials, and sender address for an environment that must deliver mail. Verification and reset links use the configured public frontend origin. Local Compose defaults to Laravel’s log mailer for synthetic development accounts.

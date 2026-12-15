@@ -108,7 +108,7 @@ export function PartnerProfile() {
                 readOnly
                 aria-describedby="account-email-help"
               />
-              <p id="account-email-help" className="text-xs text-muted-foreground">Your sign-in email is managed in Gleent Account.</p>
+              <p id="account-email-help" className="text-xs text-muted-foreground">This is the email associated with your partner profile.</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="company">Company Name</Label>

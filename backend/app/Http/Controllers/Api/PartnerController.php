@@ -9,7 +9,6 @@ use App\Http\Requests\UpdatePartnerRequest;
 use App\Models\Partner;
 use App\Models\PartnerProductEligibility;
 use App\Models\Product;
-use App\Services\AuthServiceClient;
 use App\Services\PartnerAccessService;
 use App\Services\PartnerService;
 use Illuminate\Http\JsonResponse;
@@ -91,12 +90,12 @@ class PartnerController extends Controller
         return $this->eligibleProducts($partner);
     }
 
-    public function update(UpdatePartnerRequest $request, Partner $partner, PartnerAccessService $accessService, AuthServiceClient $authService): JsonResponse
+    public function update(UpdatePartnerRequest $request, Partner $partner, PartnerAccessService $accessService): JsonResponse
     {
         $validated = $request->validated();
-        DB::transaction(function () use ($partner, $validated, $accessService, $authService) {
+        DB::transaction(function () use ($partner, $validated, $accessService) {
             if (isset($validated['status'])) {
-                $accessService->syncForStatusChange($partner, $validated['status'], $authService);
+                $accessService->revokeIfInactive($partner, $validated['status']);
             }
             $partner->update($validated);
         });
@@ -104,30 +103,27 @@ class PartnerController extends Controller
         return response()->json($partner);
     }
 
-    public function destroy(Partner $partner, PartnerAccessService $accessService, AuthServiceClient $authService): JsonResponse
+    public function destroy(Partner $partner, PartnerAccessService $accessService): JsonResponse
     {
-        DB::transaction(function () use ($partner, $accessService, $authService) {
-            $accessService->revoke($partner, $authService);
+        DB::transaction(function () use ($partner, $accessService) {
+            $accessService->revokeSessions($partner->user);
             $partner->delete();
         });
 
         return response()->json(null, 204);
     }
 
-    public function activate(Partner $partner, PartnerAccessService $accessService, AuthServiceClient $authService): JsonResponse
+    public function activate(Partner $partner): JsonResponse
     {
-        DB::transaction(function () use ($partner, $accessService, $authService) {
-            $accessService->syncForStatusChange($partner, 'active', $authService);
-            $partner->update(['status' => 'active']);
-        });
+        $partner->update(['status' => 'active']);
 
         return response()->json($partner);
     }
 
-    public function suspend(Partner $partner, PartnerAccessService $accessService, AuthServiceClient $authService): JsonResponse
+    public function suspend(Partner $partner, PartnerAccessService $accessService): JsonResponse
     {
-        DB::transaction(function () use ($partner, $accessService, $authService) {
-            $accessService->syncForStatusChange($partner, 'suspended', $authService);
+        DB::transaction(function () use ($partner, $accessService) {
+            $accessService->revokeSessions($partner->user);
             $partner->update(['status' => 'suspended']);
         });
 

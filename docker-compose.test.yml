@@ -1,0 +1,32 @@
+services:
+  backend:
+    build:
+      target: testing
+    environment:
+      APP_URL: http://localhost:8090
+      FRONTEND_URL: http://localhost:8090
+      SANCTUM_STATEFUL_DOMAINS: localhost:8090,127.0.0.1:8090
+      SESSION_SECURE_COOKIE: "false"
+      SESSION_SAME_SITE: lax
+      MAIL_MAILER: log
+      AFFILIATE_SHORT_LINKS_ENABLED: "true"
+      AFFILIATE_SHORT_LINK_BASE_URL: http://localhost:8090
+      AFFILIATE_LEAD_CAPTURE_TOKEN: ""
+      AFFILIATE_CRM_STAGE_SYNC_TOKEN: ""
+      MAIL_LOG_CHANNEL: single
+
+  web:
+    ports: !override
+      - "127.0.0.1:8090:80"
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1/up"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  db:
+    ports: !reset []
+
+networks:
+  gleent_affiliate:
+    name: gleent_affiliate_qa

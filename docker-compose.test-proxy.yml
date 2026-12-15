@@ -1,0 +1,13 @@
+services:
+  backend:
+    build:
+      secrets:
+        - qa_proxy_ca
+  frontend:
+    build:
+      secrets:
+        - qa_proxy_ca
+
+secrets:
+  qa_proxy_ca:
+    file: ${CODEX_PROXY_CERT:?Set CODEX_PROXY_CERT to the build proxy CA file}

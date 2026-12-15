@@ -3,44 +3,31 @@
 namespace App\Services;
 
 use App\Models\Partner;
-use Illuminate\Validation\ValidationException;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PartnerAccessService
 {
-    public function syncForStatusChange(Partner $partner, string $newStatus, AuthServiceClient $authService): void
+    public function revokeIfInactive(Partner $partner, string $status): void
     {
-        $wasEnabled = in_array($partner->status, ['active', 'approved'], true);
-        $willBeEnabled = in_array($newStatus, ['active', 'approved'], true);
+        if (! in_array($status, ['active', 'approved'], true)) {
+            $this->revokeSessions($partner->user);
+        }
+    }
 
-        if ($wasEnabled === $willBeEnabled) {
+    public function revokeSessions(?User $user): void
+    {
+        if (! $user) {
             return;
         }
 
-        $this->setAccess($partner, $willBeEnabled, $authService);
-    }
+        $user->setRememberToken(Str::random(60));
+        $user->save();
 
-    public function revoke(Partner $partner, AuthServiceClient $authService): void
-    {
-        $this->setAccess($partner, false, $authService);
-    }
-
-    private function setAccess(Partner $partner, bool $enabled, AuthServiceClient $authService): void
-    {
-        $user = $partner->user;
-        if (! $user?->auth_service_user_id || ! $user->auth_service_tenant_id) {
-            if ($enabled) {
-                throw ValidationException::withMessages([
-                    'status' => ['This partner must link a verified Gleent Account before access can be enabled.'],
-                ]);
-            }
-
-            return;
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table'))
+                ->where('user_id', $user->id)->delete();
         }
-
-        $authService->setAffiliateAccess(
-            (string) $user->auth_service_user_id,
-            (string) $user->auth_service_tenant_id,
-            $enabled,
-        );
     }
 }

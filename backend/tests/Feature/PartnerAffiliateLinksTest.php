@@ -240,8 +240,8 @@ class PartnerAffiliateLinksTest extends TestCase
         $product = $this->product('Analytics Product');
         $product->update(['website_url' => 'https://analytics.example']);
         $this->grant($partner, $product);
-        $this->landingPage($product, 'Main', 'https://analytics.example/main', true);
-        $this->landingPage($product, 'Recruitment', 'https://analytics.example/jobs', false);
+        $main = $this->landingPage($product, 'Main', 'https://analytics.example/main', true);
+        $recruitment = $this->landingPage($product, 'Recruitment', 'https://analytics.example/jobs', false);
 
         $links = $this->actingAs($partnerUser)
             ->getJson('/api/partner/affiliate-links?product_id='.$product->id)
@@ -250,10 +250,11 @@ class PartnerAffiliateLinksTest extends TestCase
         $this->assertCount(2, $links);
 
         $visitorToken = str_repeat('a', 64);
-        $firstPath = parse_url($links[0]['share_url'], PHP_URL_PATH);
-        $secondPath = parse_url($links[1]['share_url'], PHP_URL_PATH);
+        $linksByPage = collect($links)->keyBy('landing_page_id');
+        $firstPath = parse_url($linksByPage[$main->id]['share_url'], PHP_URL_PATH);
+        $secondPath = parse_url($linksByPage[$recruitment->id]['share_url'], PHP_URL_PATH);
 
-        $this->withUnencryptedCookie('gleent_visitor', $visitorToken)->get($firstPath)->assertStatus(302);
+        $landingRedirect = $this->withUnencryptedCookie('gleent_visitor', $visitorToken)->get($firstPath)->assertStatus(302);
         $this->withUnencryptedCookie('gleent_visitor', $visitorToken)->get($firstPath)->assertStatus(302);
         $this->withUnencryptedCookie('gleent_visitor', $visitorToken)->get($secondPath)->assertStatus(302);
 
@@ -267,28 +268,52 @@ class PartnerAffiliateLinksTest extends TestCase
             'status' => 'new',
         ]);
 
-        $this->actingAs($partnerUser)
-            ->getJson('/api/partner/analytics/overview?range=all')
+        $overviewUrl = '/api/partner/analytics/overview?range=all';
+        $linkAnalyticsUrl = '/api/partner/analytics/links?product_id='.$product->id.'&range=all';
+
+        $this->getJson($overviewUrl)
             ->assertOk()
             ->assertJsonPath('metrics.total_clicks', 3)
             ->assertJsonPath('metrics.unique_clicks', 1)
-            ->assertJsonPath('metrics.referrals', 1)
-            ->assertJsonPath('metrics.conversion_rate', 100)
+            ->assertJsonPath('metrics.referrals', 0)
+            ->assertJsonPath('metrics.conversion_rate', 0)
             ->assertJsonPath('timezone', 'Asia/Manila');
+        $this->getJson($linkAnalyticsUrl)->assertOk()->assertJsonPath('metrics.referrals', 0);
 
-        $linkAnalytics = $this->actingAs($partnerUser)
-            ->getJson('/api/partner/analytics/links?product_id='.$product->id.'&range=all')
+        parse_str((string) parse_url($landingRedirect->headers->get('Location'), PHP_URL_QUERY), $query);
+        $attributionToken = $this->postJson('/api/affiliate/clicks/exchange', ['token' => $query['gclick']])
+            ->assertOk()
+            ->json('attribution_token');
+
+        config(['services.affiliate.lead_capture_token' => 'qa-lead-capture-token']);
+        $this->postJson('/api/affiliate/leads/capture', [
+            'attribution_token' => $attributionToken,
+            'source' => 'website_demo',
+            'lead_name' => 'Landing Page Lead',
+            'lead_email' => 'landing-page-lead@example.com',
+        ], ['Authorization' => 'Bearer qa-lead-capture-token'])
+            ->assertOk()
+            ->assertJsonPath('source', 'website_demo');
+
+        $this->getJson($overviewUrl)
+            ->assertOk()
+            ->assertJsonPath('metrics.referrals', 1)
+            ->assertJsonPath('metrics.conversion_rate', 100);
+
+        $linkAnalytics = $this->getJson($linkAnalyticsUrl)
             ->assertOk()
             ->assertJsonPath('metrics.total_clicks', 3)
             ->assertJsonPath('metrics.unique_clicks', 1)
             ->assertJsonPath('metrics.referrals', 1)
             ->json('links');
 
-        $this->assertSame(2, $linkAnalytics[0]['total_clicks']);
-        $this->assertSame(1, $linkAnalytics[0]['unique_clicks']);
-        $this->assertNull($linkAnalytics[0]['referrals']);
-        $this->assertSame(1, $linkAnalytics[1]['total_clicks']);
-        $this->assertSame(1, $linkAnalytics[1]['unique_clicks']);
+        $analyticsByPage = collect($linkAnalytics)->keyBy('landing_page_id');
+        $this->assertSame(2, $analyticsByPage[$main->id]['total_clicks']);
+        $this->assertSame(1, $analyticsByPage[$main->id]['unique_clicks']);
+        $this->assertSame(1, $analyticsByPage[$main->id]['referrals']);
+        $this->assertSame(1, $analyticsByPage[$recruitment->id]['total_clicks']);
+        $this->assertSame(1, $analyticsByPage[$recruitment->id]['unique_clicks']);
+        $this->assertSame(0, $analyticsByPage[$recruitment->id]['referrals']);
 
         $this->assertDatabaseHas('product_affiliate_link_clicks', [
             'visitor_key_hash' => hash('sha256', $visitorToken),

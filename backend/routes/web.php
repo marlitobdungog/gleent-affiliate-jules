@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Controllers\Api\AffiliateSsoController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\PartnerAccountController;
 use App\Http\Controllers\Api\PartnerPortalController;
 use Illuminate\Support\Facades\Route;
 
@@ -19,11 +19,20 @@ Route::prefix('api')->middleware('web')->group(function () {
     Route::get('/admin/bootstrap-status', [AuthController::class, 'bootstrapStatus']);
     Route::post('/admin/bootstrap', [AuthController::class, 'bootstrapAdmin']);
     Route::post('/login', [AuthController::class, 'login']);
-    Route::post('/partner/register', [AuthController::class, 'registerPartner']);
-    Route::get('/partner/onboarding', [AffiliateSsoController::class, 'onboardingIdentity']);
-    Route::get('/sso/start/login', [AffiliateSsoController::class, 'startLogin']);
-    Route::get('/sso/start/apply', [AffiliateSsoController::class, 'startApplication']);
-    Route::get('/sso/callback', [AffiliateSsoController::class, 'callback']);
+    Route::prefix('partner')->group(function () {
+        Route::post('/register', [PartnerAccountController::class, 'register'])->middleware('throttle:5,1,partner-registration');
+        Route::post('/login', [PartnerAccountController::class, 'login'])->middleware('throttle:10,1,partner-login');
+        Route::post('/forgot-password', [PartnerAccountController::class, 'requestPasswordReset'])->middleware('throttle:5,1,partner-forgot-password');
+        Route::post('/reset-password', [PartnerAccountController::class, 'resetPassword'])->middleware('throttle:10,1,partner-reset-password');
+        Route::get('/verify-email/{id}/{hash}', [PartnerAccountController::class, 'verify'])
+            ->whereNumber('id')->middleware('signed:relative')->name('verification.verify');
+
+        Route::middleware('auth')->group(function () {
+            Route::get('/account', [PartnerAccountController::class, 'account']);
+            Route::post('/resend-verification', [PartnerAccountController::class, 'resendVerification'])->middleware('throttle:3,1,partner-verification');
+            Route::post('/application', [PartnerAccountController::class, 'submitApplication']);
+        });
+    });
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 

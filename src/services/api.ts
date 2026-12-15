@@ -296,14 +296,29 @@ export const authApi = {
 };
 
 export const partnerAuthApi = {
-  onboarding: async () => {
-    const response = await fetch(backendUrl('/api/partner/onboarding'), { credentials: 'include' });
-    if (!response.ok) throw new Error('No signed-in Gleent Account session');
-    return response.json();
+  account: async () => {
+    const response = await fetch(backendUrl('/api/partner/account'), { headers: getHeaders(), credentials: 'include' });
+    if (response.status === 401 || response.status === 403) return null;
+    return handleResponse(response, { redirectOnUnauthorized: false });
   },
-  register: async (data: any) => {
+  login: async (data: { email: string; password: string }) => {
+    await authApi.getCsrfCookie();
+    return api.post('/partner/login', data);
+  },
+  register: async (data: { name: string; email: string; password: string; password_confirmation: string }) => {
     await authApi.getCsrfCookie();
     return api.post('/partner/register', data);
+  },
+  resendVerification: () => api.post('/partner/resend-verification', {}),
+  submitApplication: (data: { company_name: string; phone: string }) =>
+    api.post('/partner/application', data),
+  requestPasswordReset: async (email: string) => {
+    await authApi.getCsrfCookie();
+    return api.post('/partner/forgot-password', { email });
+  },
+  resetPassword: async (data: { email: string; token: string; password: string; password_confirmation: string }) => {
+    await authApi.getCsrfCookie();
+    return api.post('/partner/reset-password', data);
   },
 };
 

@@ -176,14 +176,23 @@ class AdminUserManagementTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'public-admin@example.com']);
     }
 
-    public function test_partner_application_requires_account_sso_and_local_password_login_is_removed(): void
+    public function test_admin_authentication_stays_separate_from_partner_authentication(): void
     {
-        $this->postJson('/api/partner/register', [
-            'company_name' => 'Partner Co',
-        ])->assertUnauthorized();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $partner = User::factory()->create(['role' => 'partner']);
 
-        $this->postJson('/api/partner/login', [
-        ])->assertNotFound();
+        $this->postJson('/api/partner/login', ['email' => $admin->email, 'password' => 'password'])->assertUnprocessable();
+        $this->postJson('/api/login', ['email' => $partner->email, 'password' => 'password'])->assertUnprocessable();
+        $this->assertGuest();
+    }
+
+    public function test_partner_cannot_access_shared_admin_management_routes(): void
+    {
+        $partner = User::factory()->create(['role' => 'partner']);
+
+        foreach (['dashboard/summary', 'referrals', 'deals', 'commissions', 'payouts'] as $path) {
+            $this->actingAs($partner)->getJson('/api/'.$path)->assertForbidden();
+        }
     }
 
     public function test_admin_login_still_works(): void
