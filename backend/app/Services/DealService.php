@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Deal;
+use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -46,6 +47,10 @@ class DealService
 
             if ($deal->status !== 'won') {
                 throw ValidationException::withMessages(['status' => 'Mark the deal Closed Won before confirming payment.']);
+            }
+
+            if (BigDecimal::of($amount)->isGreaterThan($deal->deal_value)) {
+                throw ValidationException::withMessages(['amount' => 'The first payment cannot exceed the current deal value.']);
             }
 
             $this->commissionService->recordClearedPayment($deal, $amount);

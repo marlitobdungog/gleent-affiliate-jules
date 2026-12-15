@@ -59,7 +59,7 @@ class FirstClearedDealPaymentTest extends TestCase
         $this->assertNotNull($confirmedAt);
         $this->travel(1)->day();
 
-        foreach (['10000.00', '40000.00'] as $amount) {
+        foreach (['10000.00', '40000.00', '100000.00'] as $amount) {
             $this->postJson($paymentUrl, ['amount' => $amount, 'funds_received' => true])
                 ->assertOk()
                 ->assertJsonPath('first_payment_amount', '10000.00')
@@ -80,6 +80,41 @@ class FirstClearedDealPaymentTest extends TestCase
             ->assertJsonPath('items.0.amount', 1000);
         $this->getJson('/api/partner/dashboard')->assertOk()->assertJsonPath('kpi.pending_payout', 1000);
         $this->getJson('/api/partner/payouts')->assertOk()->assertJsonCount(0, 'items');
+    }
+
+    public function test_first_payment_cannot_exceed_the_deal_value(): void
+    {
+        [$admin, , $deal] = $this->fixture();
+        $paymentUrl = "/api/deals/{$deal->id}/confirm-first-payment";
+
+        $this->actingAs($admin)->patchJson("/api/deals/{$deal->id}", ['status' => 'won'])->assertOk();
+        $estimate = $deal->commission()->sole();
+        $this->assertSame('5000.00', $estimate->commission_amount);
+
+        foreach (['100000.00', '50000.01'] as $amount) {
+            $this->postJson($paymentUrl, ['amount' => $amount, 'funds_received' => true])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('amount')
+                ->assertJsonPath('message', 'The first payment cannot exceed the current deal value.');
+
+            $this->assertSame($estimate->getAttributes(), $deal->commission()->sole()->getAttributes());
+            $this->assertDatabaseHas('deals', [
+                'id' => $deal->id,
+                'first_payment_amount' => null,
+                'first_payment_confirmed_at' => null,
+                'first_payment_confirmed_by' => null,
+            ]);
+            $this->assertDatabaseCount('commissions', 1);
+            $this->assertDatabaseMissing('commissions', ['deal_id' => $deal->id, 'status' => 'for_payout']);
+            $this->assertDatabaseCount('payouts', 0);
+        }
+
+        $this->postJson($paymentUrl, ['amount' => '50000.00', 'funds_received' => true])
+            ->assertOk()
+            ->assertJsonPath('first_payment_amount', '50000.00')
+            ->assertJsonPath('commission.id', $estimate->id)
+            ->assertJsonPath('commission.commission_amount', '5000.00')
+            ->assertJsonPath('commission.status', 'for_payout');
     }
 
     public function test_payment_requires_a_won_deal_and_rounds_the_snapshot_to_cents(): void
