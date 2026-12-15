@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { commissionStatusConfig } from "@/lib/statusConfig"
-import { formatCurrency } from "@/lib/format"
+import { formatCurrencyPrecise } from "@/lib/format"
 import { partnerPortalApi } from "@/services/api"
 import type { PartnerCommissionsData } from "@/types/partnerPortal"
 import {
@@ -58,14 +58,14 @@ export function PartnerCommissions() {
         <Card className="shadow-none">
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Total Earned</p>
-            <p className="text-2xl font-bold mt-1">{formatCurrency(summary.total_earned)}</p>
+            <p className="text-2xl font-bold mt-1">{formatCurrencyPrecise(summary.total_earned)}</p>
           </CardContent>
         </Card>
         <Card className="shadow-none">
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Pending</p>
             <p className="text-2xl font-bold mt-1 text-amber-600">
-              {formatCurrency(summary.pending_amount)}
+              {formatCurrencyPrecise(summary.pending_amount)}
             </p>
           </CardContent>
         </Card>
@@ -73,7 +73,7 @@ export function PartnerCommissions() {
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Paid Out</p>
             <p className="text-2xl font-bold mt-1 text-emerald-600">
-              {formatCurrency(summary.paid_amount)}
+              {formatCurrencyPrecise(summary.paid_amount)}
             </p>
           </CardContent>
         </Card>
@@ -102,13 +102,14 @@ export function PartnerCommissions() {
                     <TableCell>{commission.deal}</TableCell>
                     <TableCell>{commission.rate}</TableCell>
                     <TableCell className="font-medium">
-                      {formatCurrency(commission.amount)}
+                      {formatCurrencyPrecise(commission.amount)}
+                      {commission.status_raw === "awaiting_payment" && <span className="ml-1 text-xs text-muted-foreground">Estimate</span>}
                     </TableCell>
                     <TableCell>
                       <StatusBadge status={commission.status} config={commissionStatusConfig} />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      {commission.earned_at}
+                      {commission.earned_at ?? "—"}
                     </TableCell>
                   </TableRow>
                 ))}

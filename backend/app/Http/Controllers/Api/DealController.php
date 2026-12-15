@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateDealRequest;
 use App\Models\Deal;
 use App\Services\DealService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DealController extends Controller
 {
@@ -42,7 +43,17 @@ class DealController extends Controller
 
     public function destroy(Deal $deal): JsonResponse
     {
-        $deal->delete();
+        $this->dealService->deleteDeal($deal);
         return response()->json(null, 204);
+    }
+
+    public function confirmFirstPayment(Request $request, Deal $deal): JsonResponse
+    {
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999999.99'],
+            'funds_received' => ['required', 'accepted'],
+        ]);
+
+        return response()->json($this->dealService->confirmFirstPayment($deal, (string) $validated['amount'], $request->user()->id));
     }
 }

@@ -228,6 +228,8 @@ export const dealsApi = {
   getById: (id: string) => api.get(`/deals/${id}`),
   create: (data: any) => api.post('/deals', data),
   update: (id: string, data: any) => api.put(`/deals/${id}`, data),
+  confirmFirstPayment: (id: string, data: { amount: string; funds_received: boolean }) =>
+    api.post(`/deals/${id}/confirm-first-payment`, data),
   delete: (id: string) => api.delete(`/deals/${id}`),
 };
 

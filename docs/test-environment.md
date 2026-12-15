@@ -22,7 +22,9 @@ Compose uses the `gleent-affiliate-qa` project, the `gleent_affiliate_qa` networ
 | `alice@example.com` | `/partner/login` | Active, percentage-based commission |
 | `charlie@example.com` | `/partner/login` | Active, fixed commission |
 
-The administrator and both seeded partner accounts use the synthetic password `password123`. The partner fixtures are already verified. The fixture also includes an inactive partner, active SprintHR and an inactive QA product, applications at several review stages, referrals from new to closed-won, open and won deals, pending and approved commissions, pending and paid payouts, and placeholder marketing assets. After reset, use the administrator to check Products, Applications, Referrals, Commissions, and Payouts. Use a fresh synthetic email for the registration and approval flow.
+The administrator and both seeded partner accounts use the synthetic password `password123`. The partner fixtures are already verified. The fixture also includes an inactive partner, active SprintHR and an inactive QA product, applications at several review stages, referrals from new to closed-won, open and won deals, commission estimates, sample payout history, and placeholder marketing assets. After reset, use the administrator to check Products, Applications, Referrals, Commissions, and Payouts. Use a fresh synthetic email for the registration and approval flow.
+
+For GA-9, set a synthetic partner's rate to 10% and mark a ₱50,000 deal **Closed Won** in the admin Deals page. Both portals should show a ₱5,000 estimate without counting it as earned or payable. In the deal actions menu, use **Confirm first payment** only after dummy cash is received or dummy funds clear. Confirming ₱10,000 should replace the estimate with one ₱1,000 commission. That commission enters the **For Payout** queue if it meets the configured minimum. Neither portal assigns a payout date. Run `bash scripts/test-environment.sh test --filter=FirstClearedDealPaymentTest` to check replay, later installments, rounding, and the payout minimum.
 
 ## Automated checks
 
