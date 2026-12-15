@@ -19,6 +19,7 @@ class PartnerSeeder extends Seeder
             'password' => Hash::make('password123'),
             'role' => 'partner',
         ]);
+        $aliceUser->markEmailAsVerified();
 
         $alice = Partner::create([
             'user_id' => $aliceUser->id,
@@ -42,6 +43,7 @@ class PartnerSeeder extends Seeder
             'password' => Hash::make('password123'),
             'role' => 'partner',
         ]);
+        $charlieUser->markEmailAsVerified();
 
         $charlie = Partner::create([
             'user_id' => $charlieUser->id,

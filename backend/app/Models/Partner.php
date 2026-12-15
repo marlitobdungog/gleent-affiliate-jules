@@ -32,6 +32,11 @@ class Partner extends Model
         'approved_at' => 'datetime',
     ];
 
+    public function hasPortalAccess(): bool
+    {
+        return in_array($this->status, ['active', 'approved'], true);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

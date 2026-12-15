@@ -8,7 +8,11 @@ WORKDIR /app
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 
 COPY package*.json ./
-RUN npm ci
+RUN --mount=type=secret,id=qa_proxy_ca \
+    if [ -f /run/secrets/qa_proxy_ca ]; then \
+        export NODE_EXTRA_CA_CERTS=/run/secrets/qa_proxy_ca; \
+    fi \
+    && npm ci
 
 COPY . .
 RUN npm run build

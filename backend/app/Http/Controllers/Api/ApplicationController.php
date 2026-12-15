@@ -26,7 +26,7 @@ class ApplicationController extends Controller
 
     public function store(StoreApplicationRequest $request): JsonResponse
     {
-        $application = $this->applicationService->submit($request->validated());
+        $application = $this->applicationService->record($request->validated());
 
         return response()->json($application->load('targetProduct'), 201);
     }

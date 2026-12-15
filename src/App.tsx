@@ -26,6 +26,7 @@ import { PartnerCommissions } from "@/pages/partner/PartnerCommissions"
 import { PartnerPayouts } from "@/pages/partner/PartnerPayouts"
 import { PartnerMarketingAssets } from "@/pages/partner/PartnerMarketingAssets"
 import { PartnerProfile } from "@/pages/partner/PartnerProfile"
+import { PartnerPasswordReset } from "@/pages/partner/PartnerPasswordReset"
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute"
 
 const ProductDetail = lazy(() => import("@/pages/ProductDetail").then(module => ({ default: module.ProductDetail })))
@@ -36,6 +37,8 @@ function App() {
       <Route path="/admin/login" element={<Login />} />
       <Route path="/partner/login" element={<PartnerLogin />} />
       <Route path="/partner/register" element={<PartnerRegister />} />
+      <Route path="/partner/forgot-password" element={<PartnerPasswordReset />} />
+      <Route path="/partner/reset-password" element={<PartnerPasswordReset />} />
 
       {/* Protected Admin Routes */}
       <Route element={<ProtectedRoute allowedRoles={["admin"]} loginPath="/admin/login" />}>

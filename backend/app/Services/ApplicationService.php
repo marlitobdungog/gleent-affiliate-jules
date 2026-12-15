@@ -12,104 +12,65 @@ use Illuminate\Validation\ValidationException;
 
 class ApplicationService
 {
-    public function __construct(
-        protected PartnerService $partnerService,
-        protected AuthServiceClient $authService,
-    ) {}
+    public function __construct(private readonly PartnerService $partnerService) {}
 
-    public function submit(array $data): Application
+    public function submit(User $user, array $data): Application
     {
-        if (User::where('account_user_id', $data['account_user_id'])->exists()) {
-            throw ValidationException::withMessages([
-                'application' => ['This Gleent Account is already linked to an Affiliate account.'],
-            ]);
-        }
+        return DB::transaction(function () use ($user, $data) {
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            $application = Application::withTrashed()->where('user_id', $user->id)->first();
 
-        $pendingApplication = Application::where('email', $data['email'])
-            ->whereIn('status', ['submitted', 'under_review', 'needs_more_info'])
-            ->first();
-        if ($pendingApplication?->account_user_id
-            && (string) $pendingApplication->account_user_id !== (string) $data['account_user_id']) {
-            throw ValidationException::withMessages([
-                'application' => ['A pending application already exists for this email address and is linked to another Account.'],
-            ]);
-        }
-        if (Application::where('account_user_id', $data['account_user_id'])
-            ->whereIn('status', ['submitted', 'under_review', 'needs_more_info'])
-            ->when($pendingApplication, fn ($query) => $query->where('id', '<>', $pendingApplication->id))
-            ->exists()) {
-            throw ValidationException::withMessages([
-                'application' => ['A pending Affiliate application already exists for this Gleent Account.'],
-            ]);
-        }
+            if ($user->partner()->exists() || ($application
+                && ! $application->trashed()
+                && $application->status !== 'needs_more_info')) {
+                throw ValidationException::withMessages(['application' => ['You already have an application for this account.']]);
+            }
 
-        $applicationData = [
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'phone' => $data['phone'] ?? null,
-            'company_name' => $data['company_name'] ?? null,
-            'website' => $data['website'] ?? null,
-            'social_link' => $data['social_link'] ?? null,
-            'promotion_plan' => $data['promotion_plan'] ?? null,
-            'audience_description' => $data['audience_description'] ?? null,
-            'account_user_id' => $data['account_user_id'],
-            'auth_service_user_id' => $data['auth_service_user_id'],
-            'auth_service_tenant_id' => $data['auth_service_tenant_id'],
+            $application ??= new Application;
+            $application->fill(array_merge($data, [
+                'user_id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'target_product_id' => $application->target_product_id ?? $this->defaultTargetProductId(),
+                'status' => 'submitted',
+            ]));
+
+            if ($application->trashed()) {
+                $application->restore();
+            } else {
+                $application->save();
+            }
+
+            return $application;
+        });
+    }
+
+    public function record(array $data): Application
+    {
+        return Application::create(array_merge($data, [
             'target_product_id' => $data['target_product_id'] ?? $this->defaultTargetProductId(),
             'status' => 'submitted',
-        ];
-
-        if ($pendingApplication) {
-            $pendingApplication->update($applicationData);
-
-            return $pendingApplication;
-        }
-
-        return Application::create($applicationData);
+        ]));
     }
 
     public function approve(Application $application): array
     {
-        if ($application->status === 'approved') {
-            throw ValidationException::withMessages([
-                'application' => ['This application has already been approved.'],
-            ]);
-        }
-
-        if (! $application->account_user_id || ! $application->auth_service_user_id || ! $application->auth_service_tenant_id) {
-            throw ValidationException::withMessages([
-                'application' => ['This application is not linked to a verified Gleent Account. Ask the applicant to submit again after signing in.'],
-            ]);
-        }
-
         return DB::transaction(function () use ($application) {
-            $user = User::where('email', $application->email)->first();
+            $user = $application->user()->lockForUpdate()->first();
+            $application = Application::query()->lockForUpdate()->findOrFail($application->id);
 
-            if ($user && ((string) $user->account_user_id !== (string) $application->account_user_id
-                || (string) $user->auth_service_user_id !== (string) $application->auth_service_user_id
-                || (string) $user->auth_service_tenant_id !== (string) $application->auth_service_tenant_id)) {
+            if (! $user?->isPartner() || ! $user->hasVerifiedEmail() || $application->user_id !== $user->id) {
                 throw ValidationException::withMessages([
-                    'email' => ['A user account with this email already exists.'],
+                    'application' => ['The applicant must submit from a verified Gleent Affiliate account.'],
                 ]);
             }
 
-            if ($user && ($user->role !== 'partner' || $user->partner()->exists())) {
+            if (! in_array($application->status, ['submitted', 'under_review', 'needs_more_info'], true)
+                || $user->partner()->exists()) {
                 throw ValidationException::withMessages([
-                    'email' => ['This Gleent Account is already linked to an Affiliate account.'],
+                    'application' => ['This application is no longer available for approval.'],
                 ]);
             }
-
-            $application->update(['status' => 'approved']);
-
-            $user ??= User::create([
-                'name' => $application->name,
-                'email' => $application->email,
-                'password' => null,
-                'role' => 'partner',
-                'account_user_id' => $application->account_user_id,
-                'auth_service_user_id' => $application->auth_service_user_id,
-                'auth_service_tenant_id' => $application->auth_service_tenant_id,
-            ]);
 
             $targetProduct = $application->target_product_id ? Product::find($application->target_product_id) : null;
             if (! $targetProduct || $targetProduct->status !== 'active') {
@@ -128,7 +89,7 @@ class ApplicationService
             $partner = $this->partnerService->createPartner([
                 'user_id' => $user->id,
                 'name' => $application->name,
-                'email' => $application->email,
+                'email' => $user->email,
                 'phone' => $application->phone,
                 'company_name' => $application->company_name,
                 'status' => 'active',
@@ -144,11 +105,7 @@ class ApplicationService
                 'is_active' => true,
             ]);
 
-            $this->authService->setAffiliateAccess(
-                (string) $user->auth_service_user_id,
-                (string) $user->auth_service_tenant_id,
-                true,
-            );
+            $application->update(['status' => 'approved']);
 
             return [
                 'partner' => $partner,
@@ -158,7 +115,7 @@ class ApplicationService
 
     protected function defaultTargetProductId(): int
     {
-        $productId = Product::where('slug', 'sprinthr')->value('id')
+        $productId = Product::where('slug', 'sprinthr')->where('status', 'active')->value('id')
             ?? Product::where('status', 'active')->value('id');
 
         if (! $productId) {

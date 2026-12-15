@@ -1,71 +1,67 @@
-import { useEffect } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Handshake, LogIn } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { useAuth } from "@/hooks/useAuth"
-
-const errorMessages: Record<string, string> = {
-  affiliate_access_denied: "This Gleent Account does not have active Affiliate partner access.",
-  partner_not_active: "Your partner application is not approved yet, or your access is inactive.",
-  not_an_active_partner: "No active Affiliate partner profile is linked to this Gleent Account.",
-  account_link_conflict: "This partner profile is linked to a different Gleent Account. Contact support.",
-  sso_unavailable: "Sign-in is temporarily unavailable. Please try again shortly.",
-  sign_in_failed: "We could not complete sign-in. Please try again.",
-  invalid_sso_state: "This sign-in request expired. Please start again.",
-}
+import { partnerAuthApi } from "@/services/api"
+import { PartnerAuthCard, PartnerAuthFeedback, partnerAuthError } from "./PartnerAuthCard"
 
 export function PartnerLogin() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { user } = useAuth()
+  const { user, isLoading, login, logout } = useAuth()
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [error, setError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const notice = searchParams.get("verified") === "1" ? "Email verified. Sign in to continue."
+    : searchParams.get("verify") === "signin" ? "Sign in to the account you’re verifying, then reopen the email link."
+      : searchParams.get("reset") === "1" ? "Password changed. Sign in with your new password." : undefined
 
   useEffect(() => {
-    if (user?.role === "partner") navigate("/partner/dashboard")
-    else if (user?.role === "admin") navigate("/admin/dashboard")
-  }, [user, navigate])
+    if (isLoading) return
+    if (user?.role === "partner") navigate("/partner/dashboard", { replace: true })
+    if (user?.role === "admin") navigate("/admin/dashboard", { replace: true })
+  }, [isLoading, navigate, user])
 
-  const startSignIn = () => window.location.assign("/api/sso/start/login")
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError("")
+    setSubmitting(true)
+    try {
+      const response = await partnerAuthApi.login({ email, password })
+      if (response.portal_access) {
+        login(response.user)
+        navigate("/partner/dashboard", { replace: true })
+      } else {
+        logout()
+        navigate("/partner/register", { replace: true })
+      }
+    } catch (error) {
+      setError(partnerAuthError(error, "Sign-in failed. Try again."))
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center bg-muted/40 p-6 md:p-10">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex flex-col items-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Handshake className="size-6" />
-          </div>
-          <div className="flex flex-col items-center">
-            <span className="text-xl font-bold">Partner Portal</span>
-            <span className="text-sm text-muted-foreground">Gleent Affiliate</span>
-          </div>
+    <PartnerAuthCard title="Sign in to Gleent Affiliate">
+      <form onSubmit={handleLogin} className="grid gap-4">
+        <PartnerAuthFeedback error={error} message={notice} />
+        <div className="grid gap-2">
+          <Label htmlFor="partner-email">Email</Label>
+          <Input id="partner-email" type="email" autoComplete="email" required maxLength={255} value={email} onChange={(event) => setEmail(event.target.value)} />
         </div>
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle className="text-xl">Sign in to Affiliate</CardTitle>
-            <CardDescription>
-              Use your Gleent Account to access referrals, commissions, and payouts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            {searchParams.get("error") && (
-              <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-                {errorMessages[searchParams.get("error")!] ?? "Sign-in could not be completed."}
-              </div>
-            )}
-            <Button type="button" className="w-full" onClick={startSignIn}>
-              <LogIn className="mr-2 size-4" />
-              Continue with Gleent Account
-            </Button>
-            <div className="text-center text-sm text-muted-foreground">
-              Not a partner yet?{" "}
-              <Link to="/partner/register" className="font-medium text-primary hover:underline">
-                Apply to the program
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+        <div className="grid gap-2">
+          <Label htmlFor="partner-password">Password</Label>
+          <Input id="partner-password" type="password" autoComplete="current-password" required maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} />
+        </div>
+        <Button type="submit" disabled={submitting || isLoading}>{submitting ? "Signing in…" : "Sign in"}</Button>
+        <Link to="/partner/forgot-password" className="text-center text-sm font-medium text-primary hover:underline">Forgot password?</Link>
+        <p className="text-center text-sm">New to Gleent Affiliate? <Link to="/partner/register" className="font-medium text-primary hover:underline">Create an account</Link></p>
+      </form>
+    </PartnerAuthCard>
   )
 }
 

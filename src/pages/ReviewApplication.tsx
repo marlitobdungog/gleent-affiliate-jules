@@ -212,10 +212,10 @@ export function ReviewApplication() {
               {approvedDetails && (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-950 dark:border-emerald-800 p-4 space-y-3">
                   <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">
-                    Partner account created and Affiliate access granted
+                    Partner profile created and portal access granted
                   </p>
                   <p className="text-xs text-emerald-700 dark:text-emerald-400">
-                    The partner can now sign in using the Gleent Account associated with this application.
+                    The partner can now sign in using the Gleent Affiliate account associated with this application.
                   </p>
                   <dl className="space-y-2 text-sm">
                     <div>
@@ -242,14 +242,14 @@ export function ReviewApplication() {
                 <Button
                   className="w-full"
                   onClick={handleApprove}
-                  disabled={application.status === "approved" || !!approvedDetails || isProcessing || !application.account_user_id}
+                  disabled={["approved", "rejected"].includes(application.status) || !!approvedDetails || isProcessing || !application.user_id}
                 >
                   {isProcessing ? <Loader2 className="size-4 animate-spin mr-1.5" /> : <Check className="size-4 mr-1.5" />}
                   Approve Partner
                 </Button>
-                {!application.account_user_id && application.status !== "approved" && (
+                {!application.user_id && application.status !== "approved" && (
                   <p className="text-xs text-muted-foreground">
-                    This application has no linked Gleent Account yet. The applicant must sign in and resubmit before it can be approved.
+                    The applicant must submit through a verified Gleent Affiliate account before approval.
                   </p>
                 )}
                 <Button

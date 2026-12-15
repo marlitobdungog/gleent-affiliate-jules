@@ -23,7 +23,7 @@ class EnsureUserIsPartner
             return response()->json(['message' => 'Partner profile not found.'], 404);
         }
 
-        if (! in_array($partner->status, ['active', 'approved'], true)) {
+        if (! $user->canAccessPartnerPortal()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

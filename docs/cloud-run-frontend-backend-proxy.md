@@ -205,7 +205,7 @@ It performs the following sequence:
    - The deployed backend URL as `BACKEND_URL`.
 6. Deploy the frontend image (unless `--frontend-image` supplies an existing image).
 
-The normal command is `./deploy.sh --tag <tag>`. It requires Docker Buildx and `gcloud` credentials for the Artifact Registry. It reads Cloud Run settings from the ignored root `deploy.env` (copy [deploy.env.example](../deploy.env.example)); `deploy.env` is intentionally untracked because it contains credentials. Configure the production auth-service URLs, internal API key, both OAuth client IDs and secrets, and `AUTH_SERVICE_AFFILIATE_CALLBACK_URL=https://affiliate.gleent.com/api/sso/callback`. The backend Cloud Run URL is used only as the frontend Nginx upstream; the browser continues to use `https://affiliate.gleent.com` for `/`, `/api/*`, and `/sanctum/*`.
+The normal command is `./deploy.sh --tag <tag>`. It requires Docker Buildx and `gcloud` credentials for the Artifact Registry. It reads Cloud Run settings from the ignored root `deploy.env` (copy [deploy.env.example](../deploy.env.example)); `deploy.env` is intentionally untracked because it contains credentials. Configure the production frontend origin and delivery mailer so partner verification and reset links open the public Affiliate app. The backend Cloud Run URL is used only as the frontend Nginx upstream; the browser continues to use `https://affiliate.gleent.com` for `/`, `/api/*`, and `/sanctum/*`.
 
 The relevant frontend build arguments are:
 

@@ -12,6 +12,7 @@ class Application extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'user_id',
         'name',
         'email',
         'phone',
@@ -36,5 +37,10 @@ class Application extends Model
     public function targetProduct(): BelongsTo
     {
         return $this->belongsTo(Product::class, 'target_product_id');
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }
