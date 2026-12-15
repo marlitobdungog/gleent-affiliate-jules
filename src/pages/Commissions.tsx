@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { commissionsApi } from "@/services/api"
-import { formatCurrency } from "@/lib/format"
+import { formatCurrency, formatCurrencyPrecise } from "@/lib/format"
 import { commissionStatusConfig } from "@/lib/statusConfig"
 
 export function Commissions() {
@@ -100,6 +100,7 @@ export function Commissions() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="awaiting_payment">Awaiting Payment</SelectItem>
             <SelectItem value="pending_approval">Pending Approval</SelectItem>
             <SelectItem value="approved">Approved</SelectItem>
             <SelectItem value="for_payout">For Payout</SelectItem>
@@ -124,7 +125,7 @@ export function Commissions() {
                     <th className="px-6 py-2.5 text-left text-xs font-medium text-muted-foreground">Partner</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Deal</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Product</th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Deal Value</th>
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Commission Basis</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Rate</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Commission Amount</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Status</th>
@@ -137,13 +138,16 @@ export function Commissions() {
                       <td className="px-6 py-3 font-medium text-foreground">{commission.partner?.name}</td>
                       <td className="px-4 py-3 text-foreground">{commission.deal?.deal_name}</td>
                       <td className="px-4 py-3 text-muted-foreground">{commission.product?.name}</td>
-                      <td className="px-4 py-3 text-foreground tabular-nums">{formatCurrency(commission.base_amount)}</td>
+                      <td className="px-4 py-3 text-foreground tabular-nums">{formatCurrencyPrecise(commission.base_amount)}</td>
                       <td className="px-4 py-3 text-muted-foreground tabular-nums">
                         {commission.commission_type === 'percentage' ? `${commission.commission_rate}%` : formatCurrency(commission.commission_rate)}
                       </td>
-                      <td className="px-4 py-3 font-medium text-foreground tabular-nums">{formatCurrency(commission.commission_amount)}</td>
+                      <td className="px-4 py-3 font-medium text-foreground tabular-nums">
+                        {formatCurrencyPrecise(commission.commission_amount)}
+                        {commission.status === "awaiting_payment" && <span className="ml-1 text-xs text-muted-foreground">Estimate</span>}
+                      </td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={commission.status} config={commissionStatusConfig} />
+                        <StatusBadge status={commission.status.replace(/_/g, " ").replace(/\b\w/g, (letter: string) => letter.toUpperCase())} config={commissionStatusConfig} />
                       </td>
                       <td className="px-4 py-3 text-right">
                         <DropdownMenu>

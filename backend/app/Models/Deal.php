@@ -27,6 +27,8 @@ class Deal extends Model
     protected $casts = [
         'closed_at' => 'datetime',
         'deal_value' => 'decimal:2',
+        'first_payment_amount' => 'decimal:2',
+        'first_payment_confirmed_at' => 'datetime',
     ];
 
     public function referral(): BelongsTo

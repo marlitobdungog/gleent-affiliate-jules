@@ -152,7 +152,7 @@ class PartnerPortalService
 
         $items = $commissions->map(fn (Commission $commission) => $this->formatCommission($commission));
 
-        $totalEarned = (float) $commissions->sum('commission_amount');
+        $totalEarned = (float) $commissions->whereIn('status', ['approved', 'for_payout', 'paid'])->sum('commission_amount');
         $pendingAmount = (float) $commissions
             ->whereIn('status', ['pending_approval', 'approved', 'for_payout'])
             ->sum('commission_amount');
@@ -289,7 +289,9 @@ class PartnerPortalService
             'rate' => $rate,
             'status' => $this->formatStatus($commission->status),
             'status_raw' => $commission->status,
-            'earned_at' => ($commission->approved_at ?? $commission->created_at)?->toDateString(),
+            'earned_at' => $commission->status === 'awaiting_payment'
+                ? null
+                : ($commission->approved_at ?? $commission->created_at)?->toDateString(),
         ];
     }
 

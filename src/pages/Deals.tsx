@@ -3,9 +3,10 @@ import { Search, Plus, MoreHorizontal, Pencil, Trash2, Loader2 } from "lucide-re
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { StatusBadge } from "@/components/shared/StatusBadge"
 import { dealsApi, referralsApi } from "@/services/api"
-import { formatCurrency } from "@/lib/format"
+import { formatCurrency, formatCurrencyPrecise } from "@/lib/format"
 import { dealStatusConfig } from "@/lib/statusConfig"
 import {
   DropdownMenu,
@@ -16,6 +17,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -43,6 +45,10 @@ export function Deals() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [selectedDeal, setSelectedDeal] = useState<any>(null)
   const [saving, setSaving] = useState(false)
+  const [paymentDeal, setPaymentDeal] = useState<{ id: string; deal_name: string } | null>(null)
+  const [paymentAmount, setPaymentAmount] = useState("")
+  const [fundsReceived, setFundsReceived] = useState(false)
+  const [paymentError, setPaymentError] = useState("")
 
   // Form states
   const [formData, setFormData] = useState({
@@ -140,6 +146,30 @@ export function Deals() {
     }
   }
 
+  const openPaymentConfirmation = (deal: { id: string; deal_name: string }) => {
+    setPaymentDeal(deal)
+    setPaymentAmount("")
+    setFundsReceived(false)
+    setPaymentError("")
+  }
+
+  const handlePaymentConfirmation = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!paymentDeal || !fundsReceived || saving) return
+
+    setSaving(true)
+    setPaymentError("")
+    try {
+      await dealsApi.confirmFirstPayment(paymentDeal.id, { amount: paymentAmount, funds_received: fundsReceived })
+      setPaymentDeal(null)
+      await fetchData()
+    } catch (error) {
+      setPaymentError((error as { message?: string }).message ?? "Could not confirm payment. Try again.")
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const filteredDeals = deals.filter(deal => {
     const matchesSearch =
       deal.deal_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -182,7 +212,7 @@ export function Deals() {
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="open">Open</SelectItem>
-            <SelectItem value="won">Won</SelectItem>
+            <SelectItem value="won">Closed Won</SelectItem>
             <SelectItem value="lost">Lost</SelectItem>
             <SelectItem value="cancelled">Cancelled</SelectItem>
           </SelectContent>
@@ -207,6 +237,7 @@ export function Deals() {
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Value</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Status</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Closed Date</th>
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">First Cleared Payment</th>
                     <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
@@ -219,10 +250,15 @@ export function Deals() {
                       <td className="px-4 py-3 text-muted-foreground">{deal.partner?.name}</td>
                       <td className="px-4 py-3 text-foreground tabular-nums">{formatCurrency(deal.deal_value)}</td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={deal.status} config={dealStatusConfig} />
+                        <StatusBadge status={deal.status === "won" ? "Closed Won" : deal.status} config={dealStatusConfig} />
                       </td>
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                         {deal.closed_at ? new Date(deal.closed_at).toLocaleDateString() : "—"}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                        {deal.first_payment_confirmed_at
+                          ? formatCurrencyPrecise(deal.first_payment_amount)
+                          : deal.status === "won" ? "Awaiting confirmation" : "—"}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <DropdownMenu>
@@ -235,8 +271,14 @@ export function Deals() {
                             <DropdownMenuItem onClick={() => handleOpenEditModal(deal)}>
                               <Pencil className="size-4 mr-2" /> Edit
                             </DropdownMenuItem>
+                            {deal.status === "won" && !deal.first_payment_confirmed_at && (
+                              <DropdownMenuItem onClick={() => openPaymentConfirmation(deal)}>
+                                Confirm first payment
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem
                               className="text-destructive"
+                              disabled={Boolean(deal.first_payment_confirmed_at)}
                               onClick={() => { setSelectedDeal(deal); setIsDeleteModalOpen(true); }}
                             >
                               <Trash2 className="size-4 mr-2" /> Delete
@@ -323,7 +365,7 @@ export function Deals() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="open">Open</SelectItem>
-                      <SelectItem value="won">Won</SelectItem>
+                      <SelectItem value="won">Closed Won</SelectItem>
                       <SelectItem value="lost">Lost</SelectItem>
                       <SelectItem value="cancelled">Cancelled</SelectItem>
                     </SelectContent>
@@ -351,6 +393,33 @@ export function Deals() {
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => { setIsAddModalOpen(false); setIsEditModalOpen(false); }}>Cancel</Button>
               <Button type="submit" disabled={saving}>{saving ? <Loader2 className="size-4 animate-spin mr-2" /> : "Save Deal"}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(paymentDeal)} onOpenChange={(open) => { if (!open && !saving) setPaymentDeal(null) }}>
+        <DialogContent>
+          <form onSubmit={handlePaymentConfirmation}>
+            <DialogHeader>
+              <DialogTitle>Confirm first payment</DialogTitle>
+              <DialogDescription>{paymentDeal?.deal_name}. Enter only the amount received in the first cleared payment.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              {paymentError && <p role="alert" className="text-sm text-destructive">{paymentError}</p>}
+              <div className="grid gap-2">
+                <Label htmlFor="confirmed-payment-amount">Amount received (₱)</Label>
+                <Input id="confirmed-payment-amount" type="number" min="0.01" max="9999999999999.99" step="0.01" required
+                  value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} />
+              </div>
+              <div className="flex items-center gap-2">
+                <Checkbox id="funds-received" checked={fundsReceived} onCheckedChange={(checked) => setFundsReceived(checked === true)} />
+                <Label htmlFor="funds-received">Cash was received or the funds cleared in the bank.</Label>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setPaymentDeal(null)}>Cancel</Button>
+              <Button type="submit" disabled={!fundsReceived || saving}>Confirm payment received</Button>
             </DialogFooter>
           </form>
         </DialogContent>

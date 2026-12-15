@@ -62,6 +62,7 @@ Route::middleware('web')->group(function () {
     Route::apiResource('referrals', ReferralController::class)->middleware(['auth', 'admin']);
 
     Route::apiResource('deals', DealController::class)->middleware(['auth', 'admin']);
+    Route::post('deals/{deal}/confirm-first-payment', [DealController::class, 'confirmFirstPayment'])->middleware(['auth', 'admin']);
 
     Route::apiResource('commissions', CommissionController::class)->middleware(['auth', 'admin']);
     Route::post('commissions/{commission}/approve', [CommissionController::class, 'approve'])->middleware(['auth', 'admin']);

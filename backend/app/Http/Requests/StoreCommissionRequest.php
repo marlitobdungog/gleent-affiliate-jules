@@ -21,7 +21,7 @@ class StoreCommissionRequest extends FormRequest
             'commission_type' => 'required|in:percentage,fixed',
             'commission_rate' => 'required|numeric|min:0',
             'commission_amount' => 'required|numeric|min:0',
-            'status' => 'required|in:pending_approval,approved,for_payout,paid,rejected,cancelled',
+            'status' => 'required|in:awaiting_payment,pending_approval',
         ];
     }
 }

@@ -41,6 +41,7 @@ export type ReferralSource =
 
 export type CommissionStatus =
   | "Not Eligible"
+  | "Awaiting Payment"
   | "Pending Approval"
   | "Approved"
   | "For Payout"
